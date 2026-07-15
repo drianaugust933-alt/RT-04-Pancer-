@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Manajemen RT Mobile</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .active-nav { @apply text-blue-600 border-t-2 border-blue-600; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans pb-24">
+
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-50 shadow-md flex justify-between items-center">
+        <h1 class="text-xl font-bold"><i class="fa-solid fa-house-chimney-user mr-2"></i>Smart RT Mobile</h1>
+        <button onclick="syncData()" class="bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-sm transition flex items-center gap-1">
+            <i id="sync-icon" class="fa-solid fa-rotate"></i> Sync
+        </button>
+    </header>
+
+    <main class="p-4 max-w-md mx-auto" id="main-content">
+        
+        <section id="page-dashboard" class="page-section">
+            <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-chart-pie mr-2 text-blue-600"></i>Dashboard Monitoring</h2>
+            
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                    <p class="text-xs text-gray-500 uppercase font-semibold">Warga Tetap</p>
+                    <p id="dash-warga-tetap" class="text-2xl font-bold text-slate-800">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                    <p class="text-xs text-gray-500 uppercase font-semibold">Warga Kontrak</p>
+                    <p id="dash-warga-kontrak" class="text-2xl font-bold text-slate-800">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 mb-4">
+                <p class="text-xs text-gray-500 uppercase font-semibold mb-2">Status IPL Bulan Ini</p>
+                <div class="flex justify-between items-center border-b pb-2 mb-2">
+                    <span class="text-sm text-emerald-600 font-medium"><i class="fa-solid fa-circle-check mr-1"></i> Lunas:</span>
+                    <span id="dash-ipl-lunas" class="font-bold text-emerald-600">0 Warga</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-rose-600 font-medium"><i class="fa-solid fa-circle-xmark mr-1"></i> Belum Lunas:</span>
+                    <span id="dash-ipl-belum" class="font-bold text-rose-600">0 Warga</span>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-xs uppercase font-semibold text-gray-500 mb-2">Monitoring Kas Masuk vs Keluar</h3>
+                    <div class="h-48 flex justify-center">
+                        <canvas id="chartKasBar"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-xs uppercase font-semibold text-gray-500 mb-2">Proporsi Kas Keseluruhan</h3>
+                    <div class="h-48 flex justify-center">
+                        <canvas id="chartKasPie"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-input-warga" class="page-section hidden">
+            <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-user-plus mr-2 text-blue-600"></i>Input Data Warga</h2>
+            
+            <form id="form-warga" class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3 mb-6">
+                <input type="hidden" id="warga-id">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Nama Lengkap</label>
+                    <input type="text" id="warga-nama" required class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Alamat / No Rumah</label>
+                    <input type="text" id="warga-alamat" required class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Status Tinggal</label>
+                    <select id="warga-status" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                        <option value="Tetap">Tetap</option>
+                        <option value="Kontrak">Kontrak</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                    Simpan Data Warga
+                </button>
+            </form>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                <h3 class="text-sm font-bold text-gray-700 mb-2"><i class="fa-solid fa-file-excel mr-1 text-emerald-600"></i>Import via Excel</h3>
+                <p class="text-xs text-gray-500 mb-3">Format kolom excel: <strong>Nama | Alamat | Status (Tetap/Kontrak)</strong></p>
+                <input type="file" id="excel-file" accept=".xlsx, .xls" class="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                <button onclick="processExcel()" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                    Apply & Masukkan Data
+                </button>
+            </div>
+        </section>
+
+        <section id="page-data-warga" class="page-section hidden">
+            <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-users mr-2 text-blue-600"></i>Data Kolektif Warga</h2>
+            <div id="list-warga" class="space-y-3">
+                </div>
+        </section>
+
+        <section id="page-ipl" class="page-section hidden">
+            <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-money-bill-transfer mr-2 text-blue-600"></i>Kelola Transaksi IPL</h2>
+            
+            <form id="form-ipl" class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3 mb-6">
+                <input type="hidden" id="ipl-id">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Pilih Warga</label>
+                    <select id="ipl-warga-select" onchange="autoFillWarga()" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                        <option value="">-- Pilih Warga --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Alamat</label>
+                    <input type="text" id="ipl-alamat" readonly class="w-full px-3 py-2 border bg-gray-50 rounded-lg text-sm text-gray-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Biaya IPL (Rupiah)</label>
+                    <input type="number" id="ipl-biaya" value="60000" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Status IPL</label>
+                    <select id="ipl-status" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                        <option value="Belum Lunas">Belum Lunas</option>
+                        <option value="Lunas">Lunas</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Alokasi Kas Keluar (Opsional)</label>
+                    <input type="number" id="kas-keluar" value="0" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-blue-500" placeholder="Jumlah kas keluar jika ada">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                    Simpan Transaksi IPL
+                </button>
+            </form>
+
+            <h3 class="text-sm font-bold text-gray-700 mb-3"><i class="fa-solid fa-receipt mr-1 text-blue-500"></i>Log Billing IPL</h3>
+            <div id="list-ipl" class="space-y-3">
+                </div>
+        </section>
+
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around items-center h-16 shadow-lg z-50">
+        <button onclick="switchPage('dashboard')" id="nav-dashboard" class="flex flex-col items-center justify-center text-blue-600 w-full h-full">
+            <i class="fa-solid fa-chart-simple text-xl"></i>
+            <span class="text-[10px] mt-1 font-medium">Dashboard</span>
+        </button>
+        <button onclick="switchPage('input-warga')" id="nav-input-warga" class="flex flex-col items-center justify-center text-gray-400 w-full h-full">
+            <i class="fa-solid fa-user-plus text-xl"></i>
+            <span class="text-[10px] mt-1 font-medium">+ Warga</span>
+        </button>
+        <button onclick="switchPage('data-warga')" id="nav-data-warga" class="flex flex-col items-center justify-center text-gray-400 w-full h-full">
+            <i class="fa-solid fa-address-book text-xl"></i>
+            <span class="text-[10px] mt-1 font-medium">Data Warga</span>
+        </button>
+        <button onclick="switchPage('ipl')" id="nav-ipl" class="flex flex-col items-center justify-center text-gray-400 w-full h-full">
+            <i class="fa-solid fa-wallet text-xl"></i>
+            <span class="text-[10px] mt-1 font-medium">IPL & Kas</span>
+        </button>
+    </nav>
+
+    <script>
+        // Konfigurasi Database JSONBin.io (Masukkan data Anda di sini)
+        const BIN_ID = '6a56d089f5f4af5e299006dc'; 
+        const API_KEY = '$2a$10$nZR815JzQHh8aNIf18nE7.96PD2aj7sRcDDyIyx.4jJDtkDHayBju'; 
+        const REQ_URL = `https://api.jsonbin.be/v3/b/${BIN_ID}`;
+
+        // Global State
+        let database = {
+            warga: [],
+            ipl: []
+        };
+
+        // Charts Variables
+        let barChartInstance = null;
+        let pieChartInstance = null;
+
+        // Lifecycle Initializer
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalOrFetchCloud();
+        });
+
+        async function loadLocalOrFetchCloud() {
+            const localData = localStorage.getItem('rt_mobile_db');
+            if (localData) {
+                database = JSON.parse(localData);
+                renderAll();
+            }
+            // Tetap fetch dari cloud untuk mendapatkan pembaruan terbaru
+            if(BIN_ID !== 'MASUKKAN_BIN_ID_ANDA_DISINI') {
+                await fetchFromCloud();
+            }
+        }
+
+        async function fetchFromCloud() {
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('fa-spin');
+            try {
+                const response = await fetch(REQ_URL, {
+                    method: 'GET',
+                    headers: { 'X-Master-Key': API_KEY }
+                });
+                if(response.ok) {
+                    const resData = await response.json();
+                    if(resData.record.warga || resData.record.ipl) {
+                        database = {
+                            warga: resData.record.warga || [],
+                            ipl: resData.record.ipl || []
+                        };
+                        saveLocal();
+                        renderAll();
+                    }
+                }
+            } catch (err) {
+                console.error("Gagal sinkronisasi data dari cloud:", err);
+            } finally {
+                icon.classList.remove('fa-spin');
+            }
+        }
+
+        async function syncData() {
+            if(BIN_ID === 'MASUKKAN_BIN_ID_ANDA_DISINI') {
+                alert('Silakan konfigurasikan BIN_ID dan API_KEY JSONBin Anda di dalam script HTML terlebih dahulu.');
+                return;
+            }
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('fa-spin');
+            try {
+                const response = await fetch(REQ_URL, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': API_KEY
+                    },
+                    body: JSON.stringify(database)
+                });
+                if(response.ok) {
+                    alert('Data sukses disinkronkan ke Database Cloud!');
+                } else {
+                    alert('Sinkronisasi cloud gagal. Periksa API Key / Bin ID.');
+                }
+            } catch(err) {
+                alert('Koneksi internet bermasalah.');
+            } finally {
+                icon.classList.remove('fa-spin');
+            }
+        }
+
+        function saveLocal() {
+            localStorage.setItem('rt_mobile_db', JSON.stringify(database));
+        }
+
+        function renderAll() {
+            renderWargaList();
+            renderIplList();
+            populateWargaSelect();
+            calculateDashboard();
+        }
+
+        // Routing Navigasi Halaman
+        function switchPage(pageId) {
+            document.querySelectorAll('.page-section').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`page-${pageId}`).classList.remove('hidden');
+            
+            // Ubah style navigasi bottom bar
+            const navIds = ['dashboard', 'input-warga', 'data-warga', 'ipl'];
+            navIds.forEach(id => {
+                const btn = document.getElementById(`nav-${id}`);
+                if (id === pageId) {
+                    btn.classList.remove('text-gray-400');
+                    btn.classList.add('text-blue-600', 'font-semibold');
+                } else {
+                    btn.classList.remove('text-blue-600', 'font-semibold');
+                    btn.classList.add('text-gray-400');
+                }
+            });
+
+            if(pageId === 'dashboard') {
+                calculateDashboard();
+            }
+        }
+
+        // ================= ENGINE: DATA WARGA =================
+        document.getElementById('form-warga').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = document.getElementById('warga-id').value;
+            const nama = document.getElementById('warga-nama').value;
+            const alamat = document.getElementById('warga-alamat').value;
+            const status = document.getElementById('warga-status').value;
+
+            if(id) {
+                // Mode Edit
+                const index = database.warga.findIndex(w => w.id === id);
+                if(index !== -1) {
+                    database.warga[index] = { id, nama, alamat, status };
+                    // Perbarui juga data alamat di log ipl jika nama sinkron
+                    database.ipl.forEach(i => {
+                        if(i.nama === nama) i.alamat = alamat;
+                    });
+                }
+            } else {
+                // Mode Input Baru
+                const newWarga = { id: Date.now().toString(), nama, alamat, status };
+                database.warga.push(newWarga);
+                
+                // Otomatis buat billing IPL default/belum lunas untuk warga baru ini
+                database.ipl.push({
+                    id: 'ipl-' + Date.now().toString(),
+                    nama: newWarga.nama,
+                    alamat: newWarga.alamat,
+                    biaya: 60000,
+                    status: 'Belum Lunas',
+                    kasKeluar: 0
+                });
+            }
+
+            saveLocal();
+            renderAll();
+            this.reset();
+            document.getElementById('warga-id').value = '';
+            switchPage('data-warga');
+        });
+
+        function renderWargaList() {
+            const container = document.getElementById('list-warga');
+            container.innerHTML = '';
+            if(database.warga.length === 0) {
+                container.innerHTML = `<p class="text-gray-400 text-center text-sm py-8">Belum ada data warga.</p>`;
+                return;
+            }
+
+            database.warga.forEach(w => {
+                const badgeColor = w.status === 'Tetap' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800';
+                container.innerHTML += `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-gray-800">${w.nama}</h4>
+                            <p class="text-xs text-gray-500 mt-0.5"><i class="fa-solid fa-location-dot mr-1"></i>${w.alamat}</p>
+                            <span class="inline-block mt-2 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${badgeColor}">${w.status}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="editWarga('${w.id}')" class="text-blue-500 hover:text-blue-700 text-sm p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteWarga('${w.id}')" class="text-rose-500 hover:text-rose-700 text-sm p-1"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function editWarga(id) {
+            const w = database.warga.find(item => item.id === id);
+            if(w) {
+                document.getElementById('warga-id').value = w.id;
+                document.getElementById('warga-nama').value = w.nama;
+                document.getElementById('warga-alamat').value = w.alamat;
+                document.getElementById('warga-status').value = w.status;
+                switchPage('input-warga');
+            }
+        }
+
+        function deleteWarga(id) {
+            if(confirm('Apakah Anda yakin ingin menghapus warga ini? Data transaksi IPL yang bersangkutan juga akan terhapus.')) {
+                const wargaTarget = database.warga.find(w => w.id === id);
+                if(wargaTarget) {
+                    database.ipl = database.ipl.filter(i => i.nama !== wargaTarget.nama);
+                }
+                database.warga = database.warga.filter(w => w.id !== id);
+                saveLocal();
+                renderAll();
+            }
+        }
+
+        // Fitur Parsing Excel via SheetJS
+        function processExcel() {
+            const fileInput = document.getElementById('excel-file');
+            if(fileInput.files.length === 0) {
+                alert('Pilih file excel terlebih dahulu!');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+                let importedCount = 0;
+                // Lewati index 0 jika baris pertama adalah header
+                for(let i = 1; i < json.length; i++) {
+                    const row = json[i];
+                    if(row[0] && row[1]) {
+                        const nama = row[0].toString().trim();
+                        const alamat = row[1].toString().trim();
+                        const status = row[2] ? row[2].toString().trim() : 'Tetap';
+                        
+                        // Validasi pencegahan duplikasi nama
+                        if(!database.warga.some(w => w.nama.toLowerCase() === nama.toLowerCase())) {
+                            database.warga.push({
+                                id: (Date.now() + i).toString(),
+                                nama,
+                                alamat,
+                                status: (status === 'Kontrak' || status === 'Kontrak') ? 'Kontrak' : 'Tetap'
+                            });
+
+                            // Masukkan langsung ke log IPL secara otomatis
+                            database.ipl.push({
+                                id: 'ipl-' + (Date.now() + i).toString(),
+                                nama,
+                                alamat,
+                                biaya: 60000,
+                                status: 'Belum Lunas',
+                                kasKeluar: 0
+                            });
+                            importedCount++;
+                        }
+                    }
+                }
+                
+                saveLocal();
+                renderAll();
+                alert(`Berhasil menambahkan ${importedCount} data warga baru dari Excel.`);
+                fileInput.value = '';
+                switchPage('data-warga');
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ================= ENGINE: KELOLA IPL & KAS =================
+        function populateWargaSelect() {
+            const select = document.getElementById('ipl-warga-select');
+            select.innerHTML = '<option value="">-- Pilih Warga --</option>';
+            database.warga.forEach(w => {
+                select.innerHTML += `<option value="${w.nama}">${w.nama}</option>`;
+            });
+        }
+
+        function autoFillWarga() {
+            const select = document.getElementById('ipl-warga-select');
+            const selectedNama = select.value;
+            const warga = database.warga.find(w => w.nama === selectedNama);
+            if(warga) {
+                document.getElementById('ipl-alamat').value = warga.alamat;
+            } else {
+                document.getElementById('ipl-alamat').value = '';
+            }
+        }
+
+        document.getElementById('form-ipl').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = document.getElementById('ipl-id').value;
+            const nama = document.getElementById('ipl-warga-select').value;
+            const alamat = document.getElementById('ipl-alamat').value;
+            const biaya = parseInt(document.getElementById('ipl-biaya').value) || 0;
+            const status = document.getElementById('ipl-status').value;
+            const kasKeluar = parseInt(document.getElementById('kas-keluar').value) || 0;
+
+            if(!nama) {
+                alert('Pilih warga terlebih dahulu!');
+                return;
+            }
+
+            if(id) {
+                // Update Existing Transaction
+                const index = database.ipl.findIndex(i => i.id === id);
+                if(index !== -1) {
+                    database.ipl[index] = { id, nama, alamat, biaya, status, kasKeluar };
+                }
+            } else {
+                // Buat Entri Baru secara Manual diluar Automasi Warga Baru
+                database.ipl.push({
+                    id: 'ipl-' + Date.now().toString(),
+                    nama,
+                    alamat,
+                    biaya,
+                    status,
+                    kasKeluar
+                });
+            }
+
+            saveLocal();
+            renderAll();
+            this.reset();
+            document.getElementById('ipl-id').value = '';
+            document.getElementById('ipl-biaya').value = 60000;
+            alert('Data transaksi IPL berhasil diperbarui!');
+        });
+
+        function renderIplList() {
+            const container = document.getElementById('list-ipl');
+            container.innerHTML = '';
+            if(database.ipl.length === 0) {
+                container.innerHTML = `<p class="text-gray-400 text-center text-sm py-8">Belum ada rekaman log IPL.</p>`;
+                return;
+            }
+
+            database.ipl.forEach(i => {
+                const statusBadge = i.status === 'Lunas' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800';
+                container.innerHTML += `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-2">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-gray-800 text-sm">${i.nama}</h4>
+                                <p class="text-[11px] text-gray-500"><i class="fa-solid fa-location-dot mr-1"></i>${i.alamat}</p>
+                            </div>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${statusBadge}">${i.status}</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-2 border-t text-xs text-gray-600">
+                            <div>
+                                <p>Tagihan: <strong>Rp ${i.biaya.toLocaleString('id-ID')}</strong></p>
+                                ${i.kasKeluar > 0 ? `<p class="text-rose-600 font-medium">Kas Keluar: Rp ${i.kasKeluar.toLocaleString('id-ID')}</p>` : ''}
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="editIpl('${i.id}')" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-2 py-1 rounded text-[11px] font-semibold"><i class="fa-solid fa-pen"></i> Edit</button>
+                                <button onclick="deleteIpl('${i.id}')" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-2 py-1 rounded text-[11px] font-semibold"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function editIpl(id) {
+            const i = database.ipl.find(item => item.id === id);
+            if(i) {
+                document.getElementById('ipl-id').value = i.id;
+                document.getElementById('ipl-warga-select').value = i.nama;
+                document.getElementById('ipl-alamat').value = i.alamat;
+                document.getElementById('ipl-biaya').value = i.biaya;
+                document.getElementById('ipl-status').value = i.status;
+                document.getElementById('kas-keluar').value = i.kasKeluar;
+                switchPage('ipl');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function deleteIpl(id) {
+            if(confirm('Hapus transaksi billing IPL ini?')) {
+                database.ipl = database.ipl.filter(i => i.id !== id);
+                saveLocal();
+                renderAll();
+            }
+        }
+
+        // ================= ENGINE: DASHBOARD MONITORING =================
+        function calculateDashboard() {
+            // Hitung Status Warga
+            const wargaTetap = database.warga.filter(w => w.status === 'Tetap').length;
+            const wargaKontrak = database.warga.filter(w => w.status === 'Kontrak').length;
+            document.getElementById('dash-warga-tetap').innerText = wargaTetap;
+            document.getElementById('dash-warga-kontrak').innerText = wargaKontrak;
+
+            // Hitung Billing Status IPL
+            const iplLunas = database.ipl.filter(i => i.status === 'Lunas').length;
+            const iplBelum = database.ipl.filter(i => i.status === 'Belum Lunas').length;
+            document.getElementById('dash-ipl-lunas').innerText = `${iplLunas} Warga`;
+            document.getElementById('dash-ipl-belum').innerText = `${iplBelum} Warga`;
+
+            // Hitung Akumulasi Finansial Kas Masuk & Keluar
+            let totalKasMasuk = 0;
+            let totalKasKeluar = 0;
+
+            database.ipl.forEach(i => {
+                if(i.status === 'Lunas') {
+                    totalKasMasuk += i.biaya;
+                }
+                totalKasKeluar += (i.kasKeluar || 0);
+            });
+
+            renderCharts(totalKasMasuk, totalKasKeluar);
+        }
+
+        function renderCharts(masuk, keluar) {
+            // Destroy existing charts to prevent rendering overlap bugs
+            if(barChartInstance) barChartInstance.destroy();
+            if(pieChartInstance) pieChartInstance.destroy();
+
+            const ctxBar = document.getElementById('chartKasBar').getContext('2d');
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['Kas Masuk', 'Kas Keluar'],
+                    datasets: [{
+                        label: 'Rupiah (Rp)',
+                        data: [masuk, keluar],
+                        backgroundColor: ['#10B981', '#EF4444'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            const ctxPie = document.getElementById('chartKasPie').getContext('2d');
+            pieChartInstance = new Chart(ctxPie, {
+                type: 'pie',
+                data: {
+                    labels: ['Kas Masuk', 'Kas Keluar'],
+                    datasets: [{
+                        data: [masuk, keluar],
+                        backgroundColor: ['#10B981', '#EF4444']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
